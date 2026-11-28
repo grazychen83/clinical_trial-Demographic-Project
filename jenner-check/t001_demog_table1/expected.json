@@ -1,0 +1,15 @@
+{
+  "_captured_at": "2026-11-28T12:32:56.802370Z",
+  "_captured_run_id": "r_9c3b8f8a363c476d83664176f9b85db3",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: The data set WORK.FINAL has 18 observations and 7 variables.",
+    "NOTE: PROC REPORT data=WORK.FINAL",
+    "NOTE: There were 18 observations read from the data set WORK.FINAL."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ]
+}

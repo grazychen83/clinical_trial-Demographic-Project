@@ -1,0 +1,382 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* mock stand-in for the xlsx import: month day year diagdt trt gender race */
+5          data DEMOG;
+6          	input month day year diagdt trt gender race;
+7          	datalines;
+48         ;
+49         run;
+NOTE: DATA WORK.DEMOG
+
+NOTE: Processing inline DATALINES (40 lines)
+
+NOTE: The data set WORK.DEMOG has 40 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+50
+51         /*Summary stats for age*/
+52         data DEMOG1;
+53         	set DEMOG;
+54         	format dob1 date9.;
+55
+56         	/*creating a new variable for date of birth*/
+57         	dob=compress(cat(month, '/', day, '/', year));
+58         	dob1=input(dob, mmddyy10.);
+59
+60         	/*calculating the age of patients*/
+61         	age=(diagdt-dob1)/365;
+62         	output;
+63         	trt=2;
+64         	output;
+65         run;
+NOTE: DATA WORK.DEMOG1
+
+
+NOTE: There were 40 observations read from the data set WORK.DEMOG.
+NOTE: The data set WORK.DEMOG1 has 80 observations and 10 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+66
+67         /*Evaluating the statistical parameters for age (continuous)*/
+68         proc sort data=demog1;
+69         	by trt;
+70         run;
+NOTE: PROC SORT data=WORK.DEMOG1
+
+NOTE: There were 80 observations read from the data set WORK.DEMOG1.
+NOTE: The data set WORK.DEMOG1 has 80 observations and 10 variables.
+NOTE: PROC SORT statement used.
+71
+72         proc means DATA=DEMOG1 noprint;
+73         	VAR age;
+74         	output out=agestat;
+75         	by trt;
+76         run;
+NOTE: PROC MEANS
+NOTE: Output dataset WORK.AGESTAT has 15 observations and 5 variables.
+NOTE: PROC MEANS statement used.
+77
+78         data agestat;
+79         	length value $10. _stat_ $50.;
+80         	set agestat;
+81         	ord=1;
+82
+83         	if _stat_='N' then
+84         		do;
+85         			subord=1;
+86         			value=strip(put(age, 8.));
+87         		end;
+88         	else if _stat_='MEAN' then
+89         		do;
+90         			subord=2;
+91         			value=strip(put(age, 8.1));
+92         			_stat_='Mean';
+93         		end;
+94         	else if _stat_='STD' then
+95         		do;
+96         			subord=3;
+97         			value=strip(put(age, 8.2));
+98         			_stat_='Standard Deviation';
+99         		end;
+100        	else if _stat_='MIN' then
+101        		do;
+102        			subord=4;
+103        			value=strip(put(age, 8.1));
+104        			_stat_='Minimum';
+105        		end;
+106        	else if _stat_='MAX' then
+107        		do;
+108        			subord=5;
+109        			value=strip(put(age, 8.1));
+110        			_stat_='Maximum';
+111        		end;
+112        	rename _stat_=stat;
+113        	drop _type_ _freq_ age;
+114        run;
+NOTE: DATA WORK.AGESTAT
+
+
+NOTE: There were 15 observations read from the data set WORK.AGESTAT.
+NOTE: The data set WORK.AGESTAT has 15 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+115
+116        /*Evaluating the  statistical parameters for age group  */
+117        proc format;
+118        	value agegrp low-18='<=18 years' 18-65='18-65 years' 65-high='>65 years';
+119
+120        data demog4;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: FORMAT agegrp defined (3 ranges).
+121        	set demog1;
+122        	agegroup=put(age, agegrp.);
+123        run;
+NOTE: DATA WORK.DEMOG4
+
+
+NOTE: There were 80 observations read from the data set WORK.DEMOG1.
+NOTE: The data set WORK.DEMOG4 has 80 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+124
+125        proc freq data=demog4 noprint;
+126        	table trt*agegroup/ outpct out=agegroup;
+127        run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.AGEGROUP has 6 observations and 6 variables.
+NOTE: PROC FREQ statement used.
+128
+129        data agegroup;
+130        	set agegroup;
+131        	value=cat(count, ' (', strip(put(round(PCT_ROW, .1) , 8.1)), '%)');
+132        	ord=2;
+133
+134        	if agegroup='<=18 years' then
+135        		subord=1;
+136        	else if agegroup='18-65 years' then
+137        		subord=2;
+138        	else if agegroup='>65 years' then
+139        		subord=3;
+140        	rename agegroup=stat;
+141        	drop count percent pct_col pct_row;
+142        run;
+NOTE: DATA WORK.AGEGROUP
+
+
+NOTE: There were 6 observations read from the data set WORK.AGEGROUP.
+NOTE: The data set WORK.AGEGROUP has 6 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+143
+144        /*Create derive dataset gender*/
+145        proc format;
+146        	value genfmt 1='Male' 2='Female';
+147        run;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: FORMAT genfmt defined (2 ranges).
+148
+149        data demog2;
+150        	set demog1;
+151        	sex=put(gender, genfmt.);
+152        run;
+NOTE: DATA WORK.DEMOG2
+
+
+NOTE: There were 80 observations read from the data set WORK.DEMOG1.
+NOTE: The data set WORK.DEMOG2 has 80 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+153
+154        /*use outpct to show all the percentage*/
+155        proc freq data=demog2 noprint;
+156        	table trt*sex / outpct out=genderstat;
+157        run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.GENDERSTAT has 6 observations and 6 variables.
+NOTE: PROC FREQ statement used.
+158
+159        data genderstat;
+160        	set genderstat;
+161        	ord=3;
+162        	value=cat(count, ' (', strip(put(round(pct_row, .1), 8.1)), '%)');
+163
+164        	if sex='male' then
+165        		subord=1;
+166        	else
+167        		subord=2;
+168        	rename sex=stat;
+169        	drop count percent pct_row pct_col;
+170        run;
+NOTE: DATA WORK.GENDERSTAT
+
+
+NOTE: There were 6 observations read from the data set WORK.GENDERSTAT.
+NOTE: The data set WORK.GENDERSTAT has 6 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+171
+172        /*obtain derived paramenters for race*/
+173        proc format;
+174        	value racefmt 1='White' 2='African American' 3='Hispanic' 4='Asian' 5='Other';
+175        run;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: FORMAT racefmt defined (5 ranges).
+176
+177        data demog3;
+178        	set demog2;
+179        	racec=put(race, racefmt.);
+180        run;
+NOTE: DATA WORK.DEMOG3
+
+
+NOTE: There were 80 observations read from the data set WORK.DEMOG2.
+NOTE: The data set WORK.DEMOG3 has 80 observations and 12 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+181
+182        /*use outpct to show all the percentage*/
+183        proc freq data=demog3 noprint;
+184        	table trt*racec / outpct out=racestat;
+185        run;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.RACESTAT has 14 observations and 6 variables.
+NOTE: PROC FREQ statement used.
+186
+187
+188        data racestat;
+189        	set racestat;
+190        	ord=4;
+191
+192        	if racec='Asian' then
+193        		subord=1;
+194        	else if racec='African American' then
+195        		subord=2;
+196        	else if racec='Hispanic' then
+197        		subord=3;
+198        	else if racec='White' then
+199        		subord=4;
+200        	else if racec='Other' then
+201        		subord=5;
+202        	value=cat(count,' (',strip(put(round(pct_row,.1),8.1)), '%)');
+203        	rename racec=stat;
+204        	drop count percent pct_row pct_col;
+205        run;
+NOTE: DATA WORK.RACESTAT
+
+
+NOTE: There were 14 observations read from the data set WORK.RACESTAT.
+NOTE: The data set WORK.RACESTAT has 14 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+206
+207        /*appending all stats together*/
+208        data allstat;
+209        	length stat $50.;
+210        	set agestat agegroup genderstat racestat;
+211        run;
+NOTE: DATA WORK.ALLSTAT
+
+WARNING: Multiple lengths were specified for the variable value by input data set(s). This can cause truncation of data.
+
+NOTE: There were 15 observations read from the data set WORK.AGESTAT.
+NOTE: There were 6 observations read from the data set WORK.AGEGROUP.
+NOTE: There were 6 observations read from the data set WORK.GENDERSTAT.
+NOTE: There were 14 observations read from the data set WORK.RACESTAT.
+NOTE: The data set WORK.ALLSTAT has 41 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+212
+213        /*transposing data by treatment groups*/
+214        proc sort data=allstat;
+215        	by ord subord stat;
+216        run;
+NOTE: PROC SORT data=WORK.ALLSTAT
+
+NOTE: There were 41 observations read from the data set WORK.ALLSTAT.
+NOTE: The data set WORK.ALLSTAT has 41 observations and 5 variables.
+NOTE: PROC SORT statement used.
+217
+218        proc transpose data=allstat out=t_allstats prefix=_;
+219        	var value;
+220        	id trt;
+221        	by ord subord stat;
+222        run;
+NOTE: PROC TRANSPOSE data=WORK.ALLSTAT
+
+NOTE: The data set WORK.T_ALLSTATS has 14 observations and 7 variables.
+223
+224        data final;
+225        	length stat $50.;
+226        	set t_allstats;
+227        	by ord subord;
+228        	output;
+229
+230        	if first.ord then
+231        		do;
+232
+233        			if ord=1 then
+234        				stat='Age (years)';
+235
+236        			if ord=2 then
+237        				stat='Age Group';
+238
+239        			if ord=3 then
+240        				stat='Gender';
+241
+242        			if ord=4 then
+243        				stat='Race';
+244        			subord=0;
+245        			_0='';
+246        			_1='';
+247        			_2='';
+248        			output;
+249        		end;
+250
+251        proc sort data=final;
+NOTE: DATA WORK.FINAL
+
+
+NOTE: There were 14 observations read from the data set WORK.T_ALLSTATS.
+NOTE: The data set WORK.FINAL has 18 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+252        	by ord subord;
+253        run;
+NOTE: PROC SORT data=WORK.FINAL
+
+NOTE: There were 18 observations read from the data set WORK.FINAL.
+NOTE: The data set WORK.FINAL has 18 observations and 7 variables.
+NOTE: PROC SORT statement used.
+254
+255        proc sql noprint;
+256        	select count(*) into :placebo from DEMOG1 where trt=0;
+257        	select count(*) into :active from DEMOG1 where trt=1;
+258        	select count(*) into :total from DEMOG1 where trt=2;
+259        quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+260        /*removing the leading space in each macro variable*/
+261        %let placebo=&placebo;
+262        %let active=&active;
+263        %let total=&total;
+264
+265
+266        /*constructing the final report*/
+267        title 'Table 1.1';
+268        title2 'Demographic and Baseline Characteristics by Treatment Group';
+269        title3 'Randomized Population';
+270        footnote 'Note: Percentages are based on the number of non-missing values in each treatment group.';
+271
+272        proc report data=final split='|';
+273        	columns ord subord stat _0 _1 _2;
+274        	define ord/noprint order;
+275        	define subord/ noprint order;
+276        	define stat / display width=50 "";
+277        	define _0 /display width=30 "Placebo | (N=&placebo)";
+278        	define _1 /display width=30 "Active Treatment | (N=&active)";
+279        	define _2 /display width=30 "All Patients | (N=&total)";
+280        run;
+NOTE: PROC REPORT data=WORK.FINAL
+
+
+NOTE: There were 18 observations read from the data set WORK.FINAL.
+NOTE: PROC REPORT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
