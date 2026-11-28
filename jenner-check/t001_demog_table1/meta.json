@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_demog_table1",
+  "source_file": "Demog.sas",
+  "source_blob_sha": "743efeef432d51cc38db1fe610c92f220a9e3b84",
+  "source_commit": "2285e68465e277560b611542b8b6452cd01236f8",
+  "notes": "Demographics Table 1.1 pipeline; the xlsx PROC IMPORT is replaced by a 40-row datalines DEMOG with the same columns (month day year diagdt trt gender race); everything after is unchanged."
+}
